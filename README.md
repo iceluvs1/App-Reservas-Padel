@@ -1,11 +1,13 @@
-# Agenda de canchas de pádel
+# XTREME PÁDEL
 
-Agenda personal para anotar en el iPhone las reservas recibidas por WhatsApp. Abre un día, toca el **+** de la cancha y el horario, escribe el nombre y guarda. Para corregir o cancelar una reserva, toca el nombre. La agenda incluye tres canchas con turnos de una hora desde las 08:00 hasta las 23:00.
+Agenda personal para anotar en el iPhone las reservas recibidas por WhatsApp. Abre un día, toca el **+** de la cancha y el horario, escribe el nombre y guarda. Para corregir o cancelar una reserva, toca el nombre.
+
+Cada una de las tres canchas tiene diez turnos de 90 minutos. Comienzan a las 08:00, 09:30, 11:00, 12:30, 15:00, 16:30, 18:00, 19:30, 21:00 y 22:30. El último termina a medianoche. Las reservas de una hora de la versión anterior siguen visibles en su fecha y ocupan los turnos con los que coinciden.
 
 ## Usar en el iPhone
 
 1. Abre el sitio en Safari. En **Compartir**, elige **Agregar a Inicio**. Si aparece **Abrir como app web**, actívalo.
-2. Abre el ícono **Pádel** desde la pantalla de inicio con conexión antes de cargar reservas. Usa siempre ese ícono. La app instalada y la pestaña de Safari pueden tener almacenamientos separados.
+2. Abre el ícono **XTREME PÁDEL** desde la pantalla de inicio con conexión antes de cargar reservas. Usa siempre ese ícono. La app instalada y la pestaña de Safari pueden tener almacenamientos separados.
 3. Toca un día de la semana o el mes para elegir otra fecha. Las reservas se conservan al cambiar de semana, mes y año. Tras la primera carga completa puedes abrir la app sin conexión.
 4. En **Respaldos**, elige **Exportar reservas** y guarda el archivo JSON en Archivos o iCloud Drive. Para recuperar los datos en esta instalación o en otro teléfono, elige **Importar una copia**, revisa el resumen y confirma. Se agregan únicamente turnos libres.
 

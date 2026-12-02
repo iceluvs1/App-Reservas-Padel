@@ -1,10 +1,11 @@
 const root = new URL('./',self.location.href);
 const prefix = 'agenda-padel:'+root.pathname+':';
-const cacheName = prefix+'v1';
-const files = ['./','./index.html','./style.css','./app.js','./store.js','./manifest.webmanifest','./icons/touch.png','./icons/icon-192.png','./icons/icon-512.png'];
+const cacheName = prefix+'v2';
+const files = ['./','./index.html','./style.css','./app.js','./store.js','./manifest.webmanifest','./icons/touch.png?v=2','./icons/icon-192.png?v=2','./icons/icon-512.png?v=2'];
 const assets = new Set(files.map(path=>new URL(path,root).href));
 self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(files)).then(()=>self.skipWaiting()));
+  const requests = files.map(path=>new Request(new URL(path,root),{cache:'reload'}));
+  event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(requests)).then(()=>self.skipWaiting()));
 });
 self.addEventListener('activate',event=>{
   event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(prefix)&&k!==cacheName).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
