@@ -55,7 +55,7 @@ function drawGrid() {
   const legacyButtons=previous.map(row=>{
     const button=make('button',time(row.hour)+' · Cancha '+row.court+' · '+row.name);
     button.dataset.payment=row.payment ?? defaultPayment;
-    button.append(make('small',button.dataset.payment));
+    if (button.dataset.payment !== 'Pendiente') button.append(make('small',button.dataset.payment));
     button.type='button';button.onclick=()=>openBooking(row.hour,row.court,row);
     return button;
   });
@@ -78,7 +78,7 @@ function drawGrid() {
       if (reservation && held.length <= 1) {
         const payment=reservation.payment ?? defaultPayment;
         td.dataset.payment=payment;
-        button.append(make('small',payment));
+        if (payment !== 'Pendiente') button.append(make('small',payment));
         description+=', '+payment;
       }
       button.setAttribute('aria-label','Cancha '+court+', '+time(hour)+', '+description);

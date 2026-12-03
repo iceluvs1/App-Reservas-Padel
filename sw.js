@@ -1,6 +1,6 @@
 const root = new URL('./',self.location.href);
 const prefix = 'agenda-padel:'+root.pathname+':';
-const cacheName = prefix+'v8';
+const cacheName = prefix+'v9';
 const files = ['./','./index.html','./style.css','./app.js','./store.js','./manifest.webmanifest','./icons/touch.png?v=2','./icons/icon-192.png?v=2','./icons/icon-512.png?v=2'];
 const assets = new Set(files.map(path=>new URL(path,root).href));
 self.addEventListener('install',event=>{
