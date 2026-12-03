@@ -46,7 +46,7 @@ function drawGrid() {
   const rows=[];
   const previous=[...current.values()].filter(row=>durationOf(row)===60).sort((a,b)=>a.hour-b.hour || a.court-b.court);
   const legacyButtons=previous.map(row=>{
-    const button=make('button',time(row.hour)+'–'+time(row.hour+1)+' · Cancha '+row.court+' · '+row.name);
+    const button=make('button',time(row.hour)+' · Cancha '+row.court+' · '+row.name);
     button.type='button';button.onclick=()=>openBooking(row.hour,row.court,row);
     return button;
   });
@@ -54,9 +54,8 @@ function drawGrid() {
   el('legacy').hidden=previous.length===0;
   let free=0;
   for(const hour of starts){
-    const end=time(hour+turnMinutes/60);
     const tr=make('tr',''), th=make('th',time(hour));
-    th.scope='row'; th.append(make('small','a '+end)); tr.append(th);
+    th.scope='row'; tr.append(th);
     for(let court=1;court<=3;court++){
       const td=make('td',''), row=current.get(slotId(selected,hour,court));
       const held=previous.filter(old=>overlaps(old,{date:selected,hour,court,duration:turnMinutes}));
@@ -65,7 +64,7 @@ function drawGrid() {
       const label=held.length ? 'Reserva anterior' : (row?.name ?? '+');
       const button=make('button',label);
       button.type='button'; button.className=occupied ? 'slot booked' : 'slot';
-      button.setAttribute('aria-label','Cancha '+court+', '+time(hour)+' a '+end+', '+(occupied ? label : 'libre'));
+      button.setAttribute('aria-label','Cancha '+court+', '+time(hour)+', '+(occupied ? label : 'libre'));
       button.onclick=()=>{
         if(held.length===1) openBooking(held[0].hour,court,held[0]);
         else if(held.length) el('legacy').scrollIntoView({block:'center'});
@@ -95,7 +94,7 @@ function openBooking(hour,court,row) {
   const duration=row ? durationOf(row) : turnMinutes;
   edit={date:selected,hour,court,duration,id:slotId(selected,hour,court),revision:row?.revision??null};
   el('editor-title').textContent=row?'Editar reserva':'Nueva reserva';
-  el('slot-info').textContent=capital(fmt(currentDate(),{weekday:'short',day:'numeric',month:'short',year:'numeric'}))+' · '+time(hour)+'–'+time(hour+duration/60)+' · Cancha '+court;
+  el('slot-info').textContent=capital(fmt(currentDate(),{weekday:'short',day:'numeric',month:'short',year:'numeric'}))+' · '+time(hour)+' · Cancha '+court;
   el('client').value=row?.name??''; el('note').value=row?.note??'';
   el('editor-error').hidden=true; el('remove').hidden=!row;
   el('editor').showModal(); el('client').focus();
