@@ -16,3 +16,10 @@ dialog{width:min(440px,calc(100% - 24px));max-height:88vh;max-height:88dvh;overf
 .legacy button { width: 100%; min-height: 44px; padding: 8px; border: 0; border-top: 1px solid #c9d5ca; background: white; text-align: left; }
 @media(max-width:600px) { .masthead .topline { min-height: 84px; } }
 @media(max-width:360px) { .masthead .brand { gap: 5px; } .masthead .backup-button { padding-inline: 8px; } }
+@media (pointer: coarse) {
+  html, body, dialog {
+    touch-action: manipulation;
+    touch-action: pan-x pan-y;
+  }
+  .date-picker input, .field input, .field textarea { font-size: max(16px, 1rem); }
+}

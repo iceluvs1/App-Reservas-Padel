@@ -1,6 +1,12 @@
 import {bookings,change,clean,dateKey,parseDate,validDate,slotId,backupRows,restore,availableImports,starts,turnMinutes,durationOf,overlaps} from './store.js';
 
 const el = id => document.getElementById(id);
+// Safari can allow pinch gestures even with a fixed viewport scale.
+if (window.matchMedia('(pointer: coarse)').matches) {
+  const stopPinch = event => event.preventDefault();
+  document.addEventListener('gesturestart', stopPinch, {passive:false});
+  document.addEventListener('gesturechange', stopPinch, {passive:false});
+}
 const dayNames = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
 const fmt = (date,options) => date.toLocaleDateString('es-CL',options);
 const capital = s => s.charAt(0).toUpperCase()+s.slice(1);
