@@ -172,6 +172,8 @@ dialog::backdrop { background: #070709b8; }
 dialog p { line-height: 1.45; }
 .dialog-head { margin: 0 0 10px; }
 .close { width: 44px; height: 44px; background: var(--raised); border: 0; border-radius: 50%; font-size: 26px; }
+#editor-title:focus { outline: none; }
+#editor .close { background: transparent; border-radius: 8px; }
 .slot-info { background: var(--warm); color: #ffcfaa; padding: 10px 12px; border-left: 3px solid var(--orange); border-radius: 4px; font-size: 15px; }
 .field { display: block; font-weight: 650; margin-top: 16px; font-size: 15px; }
 .field input {
