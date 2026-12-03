@@ -2,7 +2,7 @@ const scope = new URL('./', import.meta.url).pathname;
 let opening;
 function database() {
   if (!opening) opening = new Promise((resolve, reject) => {
-    const req = indexedDB.open('agenda-padel:' + scope, 2);
+    const req = indexedDB.open('agenda-padel:' + scope, 3);
     req.onupgradeneeded = event => {
       if (event.oldVersion > 0) return; // Existing one-hour reservations keep their original keys and times.
       const store = req.result.createObjectStore('reservas', { keyPath: 'id' });
@@ -22,6 +22,8 @@ export const validDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.tes
 export const slotId = (date,hour,court) => [date,hour,court].join('/');
 export const starts = [8,9.5,11,12.5,15,16.5,18,19.5,21,22.5];
 export const turnMinutes = 90;
+export const defaultPayment = 'Pendiente';
+const paymentStates = [defaultPayment,'Abonada','Pagada'];
 export const durationOf = row => row.duration ?? 60;
 export function overlaps(a,b) {
   return a.date === b.date && a.court === b.court &&
@@ -33,8 +35,9 @@ export function clean(row) {
   if (!validTime || !validDate(row.date) ||
       ![1,2,3].includes(row.court) || typeof row.name !== 'string' || !row.name.trim() || row.name.length > 80 ||
       typeof row.note !== 'string' || row.note.length > 500) throw new Error('La copia contiene una reserva con datos inválidos.');
-  const {date,hour,court,duration} = row;
-  return {id:slotId(date,hour,court),date,hour,court,duration,name:row.name.trim(),note:row.note.trim()};
+  const {date,hour,court,duration,payment=defaultPayment} = row;
+  if (!paymentStates.includes(payment)) throw new Error('La reserva tiene un estado de pago inválido.');
+  return {id:slotId(date,hour,court),date,hour,court,duration,payment,name:row.name.trim(),note:row.note.trim()};
 }
 export async function bookings(date) {
   const db = await database();
@@ -66,9 +69,10 @@ export async function change(id, expected, next) {
 export function backupRows(text) {
   let doc;
   try { doc = JSON.parse(text); } catch { throw new Error('Elige un archivo JSON exportado desde esta agenda.'); }
-  if (!doc || doc.app !== 'agenda-padel' || ![1,2].includes(doc.version) || !Array.isArray(doc.reservas)) throw new Error('El archivo no es una copia compatible de esta agenda.');
+  if (!doc || doc.app !== 'agenda-padel' || ![1,2,3].includes(doc.version) || !Array.isArray(doc.reservas)) throw new Error('El archivo no es una copia compatible de esta agenda.');
   const seen = new Set();
   return doc.reservas.map(raw => {
+    if (doc.version === 3 && !raw?.payment) throw new Error('Falta el estado de pago de una reserva.');
     const row = clean(doc.version === 1 ? {...raw,duration:60} : raw);
     if (seen.has(row.id)) throw new Error('La copia repite un turno. Revisa el archivo.');
     seen.add(row.id);

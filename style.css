@@ -115,14 +115,36 @@ tbody tr:nth-child(even) td { background: #25262a; }
   padding: 5px 3px;
   font-size: 20px;
 }
-.slot.booked, td:has(.booked) { background: var(--warm); }
+[data-payment="Pendiente"] {
+  --payment-color: #ffac62;
+  --payment-bg: #482e1d;
+}
+[data-payment="Abonada"] {
+  --payment-color: #83c7ff;
+  --payment-bg: #193851;
+}
+[data-payment="Pagada"] {
+  --payment-color: #77e5a4;
+  --payment-bg: #143e2d;
+}
+tbody tr td[data-payment], .legacy button[data-payment] {
+  background: var(--payment-bg);
+  box-shadow: inset 3px 0 var(--payment-color);
+}
 .slot.booked {
-  color: #ffbe85;
-  box-shadow: inset 3px 0 var(--orange);
+  color: var(--text);
+  padding-inline: 5px;
   font-weight: 700;
   font-size: 14px;
   line-height: 1.2;
   overflow-wrap: anywhere;
+}
+.booked small, .legacy button small {
+  display: block;
+  margin-top: 2px;
+  color: var(--payment-color);
+  font-size: 12px;
+  font-weight: 600;
 }
 .slot:focus-visible { outline-offset: -3px; }
 .slot:not(.booked):active, .week-nav button:active, .backup-button:active { background: #424349; color: var(--amber); }
@@ -152,8 +174,7 @@ dialog p { line-height: 1.45; }
 .close { width: 44px; height: 44px; background: var(--raised); border: 0; border-radius: 50%; font-size: 26px; }
 .slot-info { background: var(--warm); color: #ffcfaa; padding: 10px 12px; border-left: 3px solid var(--orange); border-radius: 4px; font-size: 15px; }
 .field { display: block; font-weight: 650; margin-top: 16px; font-size: 15px; }
-.field small { font-weight: 400; color: var(--muted); font-size: 14px; }
-.field input, .field textarea {
+.field input {
   display: block;
   width: 100%;
   margin-top: 5px;
@@ -165,6 +186,25 @@ dialog p { line-height: 1.45; }
   caret-color: var(--orange);
   font-size: 16px;
 }
+.payments { margin: 16px 0 0; padding: 0; border: 0; min-width: 0; }
+.payments legend { padding: 0; margin-bottom: 7px; font-size: 15px; font-weight: 650; }
+.payment-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.payment-options label { position: relative; cursor: pointer; }
+.payment-options input { position: absolute; margin: 0; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.payment-options span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  border-radius: 9px;
+  background: var(--payment-bg);
+  color: var(--payment-color);
+  border: 1px solid var(--payment-color);
+  font-weight: 650;
+  font-size: 14px;
+}
+.payment-options input:checked + span { background: var(--payment-color); color: #131416; }
+.payment-options input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; }
 .primary, .secondary, .danger { display: block; width: 100%; border: 0; border-radius: 9px; min-height: 46px; margin-top: 13px; font-weight: 670; }
 .primary { color: var(--ink); background: var(--orange); }
 .primary:active { background: var(--amber); }
@@ -207,6 +247,7 @@ dialog p { line-height: 1.45; }
   .slot { min-height: 44px; }
 }
 @media (max-width: 360px) {
+  .payment-options span { font-size: 13px; }
   .brand { gap: 5px; }
   .backup-button { padding-inline: 8px; }
   .wrap { padding-inline: 9px; }
@@ -218,5 +259,5 @@ dialog p { line-height: 1.45; }
     touch-action: manipulation;
     touch-action: pan-x pan-y;
   }
-  .date-picker input, .field input, .field textarea { font-size: max(16px, 1rem); }
+  .date-picker input, .field input { font-size: max(16px, 1rem); }
 }

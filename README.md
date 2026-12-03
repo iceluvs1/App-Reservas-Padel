@@ -1,6 +1,8 @@
 # XTREME PÁDEL
 
-Agenda personal para anotar en el iPhone las reservas recibidas por WhatsApp. Abre un día, toca el **+** de la cancha y el horario, escribe el nombre y guarda. Para corregir o cancelar una reserva, toca el nombre.
+Agenda personal para anotar en el iPhone las reservas recibidas por WhatsApp. Abre un día, toca el **+** de la cancha y el horario, escribe el nombre, elige el estado de pago y guarda. Para actualizar el pago o cancelar una reserva, toca el nombre.
+
+La agenda muestra las reservas pendientes en naranjo, las abonadas en azul y las pagadas en verde. Las reservas nuevas y las anteriores a esta función empiezan como pendientes. Los respaldos guardan el estado de pago.
 
 Cada una de las tres canchas tiene diez turnos de 90 minutos. Comienzan a las 08:00, 09:30, 11:00, 12:30, 15:00, 16:30, 18:00, 19:30, 21:00 y 22:30. El último termina a medianoche. Las reservas de una hora de la versión anterior siguen visibles en su fecha y ocupan los turnos con los que coinciden.
 

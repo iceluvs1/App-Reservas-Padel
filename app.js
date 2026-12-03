@@ -1,6 +1,7 @@
-import {bookings,change,clean,dateKey,parseDate,validDate,slotId,backupRows,restore,availableImports,starts,turnMinutes,durationOf,overlaps} from './store.js';
+import {bookings,change,clean,dateKey,parseDate,validDate,slotId,backupRows,restore,availableImports,starts,turnMinutes,durationOf,overlaps,defaultPayment} from './store.js';
 
 const el = id => document.getElementById(id);
+const paymentOptions = el('booking-form').elements.namedItem('payment');
 // Safari can allow pinch gestures even with a fixed viewport scale.
 if (window.matchMedia('(pointer: coarse)').matches) {
   const stopPinch = event => event.preventDefault();
@@ -53,6 +54,8 @@ function drawGrid() {
   const previous=[...current.values()].filter(row=>durationOf(row)===60).sort((a,b)=>a.hour-b.hour || a.court-b.court);
   const legacyButtons=previous.map(row=>{
     const button=make('button',time(row.hour)+' · Cancha '+row.court+' · '+row.name);
+    button.dataset.payment=row.payment ?? defaultPayment;
+    button.append(make('small',button.dataset.payment));
     button.type='button';button.onclick=()=>openBooking(row.hour,row.court,row);
     return button;
   });
@@ -70,7 +73,15 @@ function drawGrid() {
       const label=held.length ? 'Reserva anterior' : (row?.name ?? '+');
       const button=make('button',label);
       button.type='button'; button.className=occupied ? 'slot booked' : 'slot';
-      button.setAttribute('aria-label','Cancha '+court+', '+time(hour)+', '+(occupied ? label : 'libre'));
+      const reservation=held.length ? held[0] : row;
+      let description=occupied ? label : 'libre';
+      if (reservation && held.length <= 1) {
+        const payment=reservation.payment ?? defaultPayment;
+        td.dataset.payment=payment;
+        button.append(make('small',payment));
+        description+=', '+payment;
+      }
+      button.setAttribute('aria-label','Cancha '+court+', '+time(hour)+', '+description);
       button.onclick=()=>{
         if(held.length===1) openBooking(held[0].hour,court,held[0]);
         else if(held.length) el('legacy').scrollIntoView({block:'center'});
@@ -98,12 +109,14 @@ async function render() {
 }
 function openBooking(hour,court,row) {
   const duration=row ? durationOf(row) : turnMinutes;
-  edit={date:selected,hour,court,duration,id:slotId(selected,hour,court),revision:row?.revision??null};
+  edit={date:selected,hour,court,duration,id:slotId(selected,hour,court),revision:row?.revision??null,note:row?.note??''};
   el('editor-title').textContent=row?'Editar reserva':'Nueva reserva';
   el('slot-info').textContent=capital(fmt(currentDate(),{weekday:'short',day:'numeric',month:'short',year:'numeric'}))+' · '+time(hour)+' · Cancha '+court;
-  el('client').value=row?.name??''; el('note').value=row?.note??'';
+  el('client').value=row?.name??'';
+  paymentOptions.value=row?.payment ?? defaultPayment;
   el('editor-error').hidden=true; el('remove').hidden=!row;
-  el('editor').showModal(); el('client').focus();
+  el('editor').showModal();
+  if (!row) el('client').focus();
 }
 async function commit(remove=false) {
   if (!edit || el('save').disabled) return;
@@ -113,7 +126,7 @@ async function commit(remove=false) {
     let row=null;
     if(!remove) {
       if(!el('client').value.trim()) throw new Error('Escribe el nombre del cliente.');
-      row=clean({...op,name:el('client').value,note:el('note').value});
+      row=clean({...op,name:el('client').value,payment:paymentOptions.value});
     }
     el('save').disabled=true; el('remove').disabled=true;
     await change(op.id,op.revision,row);
@@ -134,8 +147,8 @@ async function prepareExport() {
   backupFile=null; el('export').disabled=true;
   try {
     const rows=await bookings();
-    const reservas=rows.map(({date,hour,court,name,note,duration=60})=>({date,hour,court,name,note,duration}));
-    const json=JSON.stringify({app:'agenda-padel',version:2,exportado:new Date().toISOString(),reservas},null,2);
+    const reservas=rows.map(({date,hour,court,name,note,duration=60,payment=defaultPayment})=>({date,hour,court,name,note,duration,payment}));
+    const json=JSON.stringify({app:'agenda-padel',version:3,exportado:new Date().toISOString(),reservas},null,2);
     backupFile=new File([json],'reservas-padel-'+dateKey(new Date())+'.json',{type:'application/json'});
     el('export').disabled=false;
   } catch { el('backup-status').textContent='No se pudo preparar el respaldo.'; }
