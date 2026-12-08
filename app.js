@@ -33,6 +33,29 @@ function pick(date) {
   if (!validDate(date)) return;
   selected = date; render();
 }
+
+const agenda = el('agenda');
+let swipeStart;
+agenda.addEventListener('touchstart', event => {
+  swipeStart = null;
+  if (event.touches.length !== 1 || event.target.closest('.account-tools, input')) return;
+  const touch = event.touches[0];
+  swipeStart = {x:touch.clientX, y:touch.clientY, date:selected};
+}, {passive:true});
+agenda.addEventListener('touchcancel', () => { swipeStart = null; });
+agenda.addEventListener('touchend', event => {
+  const start = swipeStart;
+  swipeStart = null;
+  if (!start || event.touches.length || start.date !== selected || !session?.role) return;
+  const touch = event.changedTouches[0];
+  const dx = touch.clientX - start.x;
+  const dy = touch.clientY - start.y;
+  if (Math.abs(dx) < 50 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+  // Consume the swipe so the slot under the finger does not open.
+  event.preventDefault();
+  pick(dateKey(addDays(currentDate(), dx < 0 ? 1 : -1)));
+}, {passive:false});
+
 function showCalendar() {
   const d=currentDate(), today=dateKey(new Date()), monday=addDays(d,-((d.getDay()+6)%7));
   el('jump').value=selected;
@@ -98,14 +121,19 @@ function render() {
   stopDay?.();
   if (!session?.role) return;
   const turn=++generation, key=selected;
-  showCalendar(); el('grid').replaceChildren(); el('legacy').hidden=true; el('count').textContent='Cargando turnos…';
+  showCalendar();
+  el('grid').setAttribute('aria-busy','true');
+  el('legacy').hidden=true;
+  el('count').textContent='Cargando turnos…';
   stopDay = cloud.observe(key, rows => {
     if(turn!==generation)return;
     current=new Map(rows.map(r=>[r.id,r])); drawGrid(); notice('');
+    el('grid').removeAttribute('aria-busy');
   }, () => {
     if(turn!==generation)return;
     el('count').textContent='Agenda no disponible';
     el('grid').replaceChildren();
+    el('grid').removeAttribute('aria-busy');
     el('legacy').hidden=true;
     notice('No se pudo cargar la agenda compartida. Revisa tu conexión y vuelve a abrir la app.');
   });

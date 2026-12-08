@@ -100,6 +100,8 @@ main.wrap { padding-bottom: max(48px, env(safe-area-inset-bottom)); }
 .day[aria-current=date] strong { text-decoration: underline; text-underline-offset: 4px; }
 
 .schedule { overflow: hidden; }
+#agenda { touch-action: pan-y; }
+#grid[aria-busy="true"] { visibility: hidden; }
 .schedule-title { padding: 17px 20px; }
 .schedule-title h2, .dialog-head h2 { margin: 0; letter-spacing: -.035em; font-size: clamp(21px, 3.5vw, 29px); line-height: 1.15; }
 .schedule-title p { font-size: 14px; color: var(--muted); margin: 5px 0 0; }

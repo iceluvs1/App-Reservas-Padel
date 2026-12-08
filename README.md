@@ -10,7 +10,7 @@ Cada una de las tres canchas tiene diez turnos de 90 minutos. Comienzan a las 08
 
 1. Abre el sitio en Safari. En **Compartir**, elige **Agregar a Inicio**. Si aparece **Abrir como app web**, actívalo.
 2. Abre el ícono **XTREME PÁDEL** y elige **Continuar con Google** con tu cuenta autorizada. La sesión se conserva en esa instalación. La agenda compartida requiere conexión.
-3. Toca un día de la semana o el mes para elegir otra fecha. Los cambios del día abierto se actualizan al guardar desde cualquier dispositivo autorizado.
+3. Desliza sobre la agenda hacia la izquierda para avanzar un día y hacia la derecha para retroceder. También puedes tocar un día de la semana o el mes para elegir otra fecha. Los cambios del día abierto se actualizan al guardar desde cualquier dispositivo autorizado.
 4. Con cualquier cuenta autorizada, usa **Respaldos** para exportar la agenda o recuperar reservas desde un archivo previo. Se agregan únicamente turnos libres. El administrador puede ver los 50 cambios más recientes en **Actividad**.
 
 ## Configurar Firebase
