@@ -32,9 +32,41 @@ function notice(message) {
   el('failure').hidden = !message;
 }
 function pick(date) {
-  if (!validDate(date)) return;
-  selected = date; render();
+  if (!validDate(date) || date === selected) return cancelSwipe();
+  const forward = date > selected;
+  selected = date;
+  render();
+  settlePanel(forward ? 'translateX(42%)' : 'translateX(-42%)');
+  if (!reducedMotion.matches) {
+    el('days').querySelector('[aria-pressed=true]').animate([
+      {transform:'scale(.88)'}, {transform:'scale(1.04)'}, {transform:'scale(1)'}
+    ], {duration:250, easing:'ease-out'});
+  }
 }
+
+const menuToggle = el('menu-toggle');
+const options = el('account-options');
+function setMenu(open) {
+  options.hidden = !open;
+  menuToggle.setAttribute('aria-expanded', String(open));
+}
+menuToggle.onclick = () => setMenu(options.hidden);
+options.addEventListener('click', () => {
+  setMenu(false);
+  menuToggle.focus({preventScroll:true});
+}, true);
+function dismissOutside(event) {
+  if (!options.hidden && !el('account').contains(event.target)) setMenu(false);
+}
+document.addEventListener('pointerdown', dismissOutside);
+document.addEventListener('focusin', dismissOutside);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !options.hidden) {
+    setMenu(false);
+    menuToggle.focus();
+  }
+});
+el('sign-in-menu').onclick = () => el('google').click();
 
 const agenda = el('agenda');
 const panel = el('day-panel');
@@ -42,7 +74,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let swipeStart, slide;
 agenda.addEventListener('touchstart', event => {
   swipeStart = null;
-  if (event.touches.length !== 1 || event.target.closest('.account-tools, input')) return;
+  if (event.touches.length !== 1 || event.target.closest('input')) return;
   const touch = event.touches[0];
   swipeStart = {x:touch.clientX, y:touch.clientY, date:selected};
 }, {passive:true});
@@ -80,7 +112,6 @@ agenda.addEventListener('touchend', event => {
   // Consume the swipe so the slot under the finger does not open.
   event.preventDefault();
   pick(dateKey(addDays(currentDate(), dx < 0 ? 1 : -1)));
-  settlePanel(dx < 0 ? 'translateX(42%)' : 'translateX(-42%)');
 }, {passive:false});
 
 function weekDates() {
@@ -343,6 +374,10 @@ function setAccess(next) {
   const changedUser=session?.user.uid!==next?.user.uid;
   session=next;
   const allowed=Boolean(session?.role);
+  setMenu(false);
+  el('account').hidden=Boolean(session) && !allowed;
+  el('sign-in-menu').hidden=Boolean(session);
+  el('sign-out').hidden=!allowed;
   el('agenda').hidden=!allowed;
   el('sign-in').hidden=allowed;
   el('google').hidden=Boolean(session);

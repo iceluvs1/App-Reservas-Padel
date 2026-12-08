@@ -16,7 +16,20 @@
 </head>
 <body>
   <header class="masthead"><div class="wrap">
-    <div class="topline"><div class="brand"><img src="./icons/icon-512.png?v=2" alt="Logo de XTREME PÁDEL Ovalle" width="88" height="88"><div><h1>XTREME PÁDEL</h1><span>Agenda de canchas</span></div></div></div>
+    <div class="topline">
+      <div class="brand"><img src="./icons/icon-512.png?v=2" alt="Logo de XTREME PÁDEL Ovalle" width="88" height="88"><div><h1>XTREME PÁDEL</h1><span>Agenda de canchas</span></div></div>
+      <nav class="account-tools" id="account" aria-label="Cuenta" hidden>
+        <button id="menu-toggle" type="button" aria-label="Menú de cuenta" aria-expanded="false" aria-controls="account-options">
+          <span></span><span></span><span></span>
+        </button>
+        <div id="account-options" hidden>
+          <button id="sign-in-menu" type="button" hidden>Iniciar sesión</button>
+          <button id="history" type="button" hidden>Actividad</button>
+          <button id="backups" type="button" hidden>Respaldos</button>
+          <button id="sign-out" type="button" hidden>Cerrar sesión</button>
+        </div>
+      </nav>
+    </div>
   </div></header>
   <section id="sign-in" class="wrap" aria-labelledby="access-title">
     <div class="access">
@@ -35,11 +48,6 @@
     </div>
   </section>
   <main class="wrap" id="agenda" hidden>
-    <nav class="account-tools" aria-label="Cuenta">
-      <button id="history" type="button" class="backup-button" hidden>Actividad</button>
-      <button id="backups" type="button" class="backup-button" hidden>Respaldos</button>
-      <button id="sign-out" type="button" class="backup-button">Cerrar sesión</button>
-    </nav>
     <div id="failure" class="alert" role="alert" hidden><span id="failure-text"></span> <button id="retry" type="button">Reintentar</button></div>
     <section class="calendar" aria-label="Seleccionar fecha">
       <div class="week-tools"><label class="date-picker"><span class="calendar-glyph" aria-hidden="true"></span><strong id="month">Calendario</strong><input type="date" id="jump" min="1900-01-01" max="9999-12-31" aria-label="Ir a una fecha"></label>
