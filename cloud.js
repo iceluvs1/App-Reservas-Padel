@@ -5,7 +5,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import {
   collection, doc, getDocsFromServer, getFirestore, limit, onSnapshot,
-  orderBy, query, runTransaction, serverTimestamp
+  orderBy, query, runTransaction, serverTimestamp, documentId, where
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import {availableImports, overlaps} from './store.js';
 
@@ -54,11 +54,16 @@ const day = date => doc(db, 'dias', date);
 const rowsOf = snapshot => snapshot.data()?.reservas ?? {};
 const rowKey = id => id.split('/').slice(1).join('-');
 
-export function observe(date, onRows, onError) {
-  return onSnapshot(day(date), {includeMetadataChanges:true}, snapshot => {
-    if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) {
-      onRows(Object.values(rowsOf(snapshot)));
-    }
+export function observeDates(dates, onDays, onError) {
+  const single = dates.length === 1;
+  const source = single ? day(dates[0]) : query(collection(db, 'dias'), where(documentId(), 'in', dates));
+  return onSnapshot(source, {includeMetadataChanges:true}, snapshot => {
+    // Only a complete server result confirms which dates have no bookings.
+    if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
+    const docs = single ? [snapshot] : snapshot.docs;
+    const days = new Map(dates.map(date => [date, []]));
+    for (const item of docs) days.set(item.id, Object.values(rowsOf(item)));
+    onDays(days);
   }, onError);
 }
 

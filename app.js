@@ -19,14 +19,16 @@ const addDays = (d,n) => { const copy = new Date(d); copy.setDate(copy.getDate()
 const make = (tag,txt) => { const node=document.createElement(tag); node.textContent=txt; return node; };
 let selected = dateKey(new Date()), current = new Map(), edit, pending, backupFile;
 let generation = 0, toastTimer;
-let cloud, session, stopDay;
+let cloud, session, stopDay, loadTimer;
+let loadedDays = new Map();
+let pendingDates = [];
 const currentDate = () => parseDate(selected);
 function toast(text) {
   clearTimeout(toastTimer); el('toast').textContent=text; el('toast').hidden=false;
   toastTimer=setTimeout(()=>{el('toast').hidden=true;},2800);
 }
 function notice(message) {
-  el('failure').textContent = message;
+  el('failure-text').textContent = message;
   el('failure').hidden = !message;
 }
 function pick(date) {
@@ -35,44 +37,73 @@ function pick(date) {
 }
 
 const agenda = el('agenda');
-let swipeStart;
+const panel = el('day-panel');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let swipeStart, slide;
 agenda.addEventListener('touchstart', event => {
   swipeStart = null;
   if (event.touches.length !== 1 || event.target.closest('.account-tools, input')) return;
   const touch = event.touches[0];
   swipeStart = {x:touch.clientX, y:touch.clientY, date:selected};
 }, {passive:true});
-agenda.addEventListener('touchcancel', () => { swipeStart = null; });
+agenda.addEventListener('touchmove', event => {
+  if (!swipeStart || reducedMotion.matches) return;
+  const touch = event.touches[0];
+  const dx = touch.clientX - swipeStart.x;
+  const dy = touch.clientY - swipeStart.y;
+  if (Math.abs(dx) < 8 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+  slide?.cancel();
+  panel.style.transform = 'translateX(' + dx * 0.36 + 'px)';
+}, {passive:true});
+function settlePanel(offset) {
+  slide?.cancel();
+  panel.style.transform = '';
+  if (!offset || reducedMotion.matches) return;
+  slide = panel.animate([
+    {transform:offset, opacity:0.65},
+    {transform:'translateX(0)', opacity:1}
+  ], {duration:260, easing:'cubic-bezier(.2,.7,.25,1)'});
+}
+function cancelSwipe() {
+  swipeStart = null;
+  settlePanel(panel.style.transform);
+}
+agenda.addEventListener('touchcancel', cancelSwipe);
 agenda.addEventListener('touchend', event => {
   const start = swipeStart;
   swipeStart = null;
-  if (!start || event.touches.length || start.date !== selected || !session?.role) return;
+  if (!start || event.touches.length || start.date !== selected || !session?.role) return cancelSwipe();
   const touch = event.changedTouches[0];
   const dx = touch.clientX - start.x;
   const dy = touch.clientY - start.y;
-  if (Math.abs(dx) < 50 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+  if (Math.abs(dx) < 50 || Math.abs(dx) < 1.5 * Math.abs(dy)) return cancelSwipe();
   // Consume the swipe so the slot under the finger does not open.
   event.preventDefault();
   pick(dateKey(addDays(currentDate(), dx < 0 ? 1 : -1)));
+  settlePanel(dx < 0 ? 'translateX(42%)' : 'translateX(-42%)');
 }, {passive:false});
 
+function weekDates() {
+  const d=currentDate(), monday=addDays(d,-((d.getDay()+6)%7));
+  return dayNames.map((_,i)=>addDays(monday,i));
+}
 function showCalendar() {
-  const d=currentDate(), today=dateKey(new Date()), monday=addDays(d,-((d.getDay()+6)%7));
+  const d=currentDate(), today=dateKey(new Date());
   el('jump').value=selected;
   el('month').textContent=capital(fmt(d,{month:'long',year:'numeric'}));
   el('heading').textContent=capital(fmt(d,{weekday:'long',day:'numeric',month:'long'}));
-  const buttons=dayNames.map((label,i)=>{
-    const day=addDays(monday,i), key=dateKey(day), btn=make('button','');
+  const buttons=weekDates().map((day,i)=>{
+    const key=dateKey(day), btn=make('button','');
     btn.type='button'; btn.className='day'; btn.disabled=!validDate(key);
     btn.setAttribute('aria-label',fmt(day,{dateStyle:'full'}));
     btn.setAttribute('aria-pressed',String(key===selected));
     if (key===today) btn.setAttribute('aria-current','date');
-    btn.append(make('span',label),make('strong',String(day.getDate())));
+    btn.append(make('span',dayNames[i]),make('strong',String(day.getDate())));
     btn.onclick=()=>pick(key); return btn;
   });
   el('days').replaceChildren(...buttons);
 }
-function drawGrid() {
+function drawGrid(loading=false) {
   const rows=[];
   const previous=[...current.values()].filter(row=>durationOf(row)===60).sort((a,b)=>a.hour-b.hour || a.court-b.court);
   const legacyButtons=previous.map(row=>{
@@ -89,7 +120,12 @@ function drawGrid() {
     const tr=make('tr',''), th=make('th',time(hour));
     th.scope='row'; tr.append(th);
     for(let court=1;court<=3;court++){
-      const td=make('td',''), row=current.get(slotId(selected,hour,court));
+      const td=make('td','');
+      if (loading) {
+        tr.append(td);
+        continue;
+      }
+      const row=current.get(slotId(selected,hour,court));
       const held=previous.filter(old=>overlaps(old,{date:selected,hour,court,duration:turnMinutes}));
       const occupied=Boolean(row || held.length);
       if(!occupied)free++;
@@ -115,29 +151,67 @@ function drawGrid() {
     rows.push(tr);
   }
   el('grid').replaceChildren(...rows);
+  if (loading) return;
   el('count').textContent=current.size+(current.size===1?' reserva':' reservas')+' · '+free+(free===1?' turno libre':' turnos libres');
 }
-function render() {
+function stopListening() {
+  generation++;
+  clearTimeout(loadTimer);
   stopDay?.();
-  if (!session?.role) return;
-  const turn=++generation, key=selected;
-  showCalendar();
-  el('grid').setAttribute('aria-busy','true');
-  el('legacy').hidden=true;
-  el('count').textContent='Cargando turnos…';
-  stopDay = cloud.observe(key, rows => {
-    if(turn!==generation)return;
-    current=new Map(rows.map(r=>[r.id,r])); drawGrid(); notice('');
-    el('grid').removeAttribute('aria-busy');
-  }, () => {
-    if(turn!==generation)return;
-    el('count').textContent='Agenda no disponible';
-    el('grid').replaceChildren();
-    el('grid').removeAttribute('aria-busy');
-    el('legacy').hidden=true;
-    notice('No se pudo cargar la agenda compartida. Revisa tu conexión y vuelve a abrir la app.');
-  });
+  pendingDates = [];
+  loadedDays.clear();
 }
+function showDay() {
+  current = new Map(loadedDays.get(selected).map(row => [row.id,row]));
+  el('grid').removeAttribute('aria-busy');
+  drawGrid();
+  notice(navigator.onLine ? '' : 'Sin conexión. Los cambios requieren conexión a internet.');
+}
+function listen(dates) {
+  stopListening();
+  pendingDates = dates;
+  const turn = generation;
+  function unavailable() {
+    if (turn !== generation) return;
+    clearTimeout(loadTimer);
+    if (dates.length > 1) {
+      listen([selected]);
+      return;
+    }
+    pendingDates = [];
+    loadedDays.clear();
+    current.clear();
+    el('grid').removeAttribute('aria-busy');
+    drawGrid(true);
+    el('count').textContent='Agenda no disponible';
+    notice('No se pudieron confirmar los turnos. Revisa tu conexión.');
+  }
+  loadTimer = setTimeout(unavailable, dates.length > 1 ? 3500 : 4500);
+  stopDay = cloud.observeDates(dates, days => {
+    if (turn !== generation) return;
+    clearTimeout(loadTimer);
+    pendingDates = [];
+    loadedDays = days;
+    showDay();
+  }, unavailable);
+}
+function render() {
+  if (!session?.role) return;
+  showCalendar();
+  if (loadedDays.has(selected)) return showDay();
+  current.clear();
+  el('grid').setAttribute('aria-busy','true');
+  drawGrid(true);
+  el('count').textContent='Cargando turnos…';
+  notice('');
+  if (!pendingDates.includes(selected)) listen(weekDates().map(dateKey).filter(validDate));
+}
+function reconnect() {
+  if (!session?.role) return;
+  stopListening();
+  render();
+}
+el('retry').onclick=reconnect;
 function openBooking(hour,court,row) {
   const duration=row ? durationOf(row) : turnMinutes;
   edit={date:selected,hour,court,duration,id:slotId(selected,hour,court),revision:row?.revision??null,note:row?.note??''};
@@ -275,7 +349,7 @@ function setAccess(next) {
   el('switch-account').hidden=!session;
   el('backups').hidden=!allowed;
   el('history').hidden=session?.role!=='admin';
-  el('access-status').textContent=!session ? 'Usa la cuenta de Google que tiene acceso a XTREME PÁDEL.' :
+  el('access-status').textContent=!session ? '' :
     session.role===undefined ? 'Comprobando el acceso a la agenda…' : 'Esta cuenta no tiene acceso a la agenda.';
   if (session?.role!=='admin' || changedUser) {
     if (el('history-dialog').open) el('history-dialog').close();
@@ -289,8 +363,7 @@ function setAccess(next) {
   if (allowed) {
     render();
   } else {
-    generation++;
-    stopDay?.();
+    stopListening();
     current.clear();
     for (const name of ['grid','legacy-list']) el(name).replaceChildren();
     if(el('editor').open)el('editor').close();
@@ -324,7 +397,7 @@ async function start() {
   }
 }
 window.addEventListener('offline',()=>notice('Sin conexión. Los cambios requieren conexión a internet.'));
-window.addEventListener('online',()=>{ if(session?.role)render(); });
+window.addEventListener('online',reconnect);
 start();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{
   toast('No se pudo preparar la instalación de la app.');

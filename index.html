@@ -21,8 +21,16 @@
   <section id="sign-in" class="wrap" aria-labelledby="access-title">
     <div class="access">
       <h2 id="access-title">Entrar a la agenda</h2>
-      <p id="access-status" role="status">Preparando el inicio de sesión…</p>
-      <button class="primary" id="google" type="button" hidden>Continuar con Google</button>
+      <p id="access-status" role="status"></p>
+      <button class="primary" id="google" type="button" hidden>
+        <svg viewBox="0 0 18 18" aria-hidden="true" width="26" height="26">
+          <path fill="#4285F4" d="M17.64 9.205c0-.638-.057-1.252-.164-1.841H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.258h2.909c1.702-1.567 2.683-3.875 2.683-6.614Z"/>
+          <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.957-2.181l-2.909-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.329-1.583-5.036-3.71H.957v2.332A9 9 0 0 0 9 18Z"/>
+          <path fill="#FBBC05" d="M3.964 10.711A5.41 5.41 0 0 1 3.682 9c0-.594.102-1.17.282-1.71V4.957H.957A9 9 0 0 0 0 9c0 1.452.348 2.827.957 4.043l3.007-2.332Z"/>
+          <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.581C13.463.892 11.426 0 9 0A9 9 0 0 0 .957 4.957L3.964 7.29C4.671 5.162 6.656 3.58 9 3.58Z"/>
+        </svg>
+        Continuar con Google
+      </button>
       <button class="primary" id="switch-account" type="button" hidden>Usar otra cuenta</button>
     </div>
   </section>
@@ -32,12 +40,13 @@
       <button id="backups" type="button" class="backup-button" hidden>Respaldos</button>
       <button id="sign-out" type="button" class="backup-button">Cerrar sesión</button>
     </nav>
-    <div id="failure" class="alert" role="alert" hidden></div>
+    <div id="failure" class="alert" role="alert" hidden><span id="failure-text"></span> <button id="retry" type="button">Reintentar</button></div>
     <section class="calendar" aria-label="Seleccionar fecha">
       <div class="week-tools"><label class="date-picker"><span class="calendar-glyph" aria-hidden="true"></span><strong id="month">Calendario</strong><input type="date" id="jump" min="1900-01-01" max="9999-12-31" aria-label="Ir a una fecha"></label>
         <div class="week-nav"><button type="button" id="previous" aria-label="Semana anterior">‹</button><button type="button" id="today">Hoy</button><button type="button" id="next" aria-label="Semana siguiente">›</button></div>
       </div><div class="days" id="days"></div>
     </section>
+    <div class="day-viewport"><div id="day-panel">
     <section class="schedule" aria-labelledby="heading"><div class="schedule-title"><div><h2 id="heading">Turnos del día</h2><p id="count" aria-live="polite"></p></div></div>
       <table><caption class="sr">Reservas del día por horario y cancha</caption><colgroup><col class="hour-col"><col><col><col></colgroup><thead><tr><th scope="col">Horario</th><th scope="col">Cancha 1</th><th scope="col">Cancha 2</th><th scope="col">Cancha 3</th></tr></thead><tbody id="grid"></tbody></table>
     </section>
@@ -45,6 +54,7 @@
       <h2 id="legacy-title">Reservas con el horario anterior</h2>
       <div id="legacy-list"></div>
     </section>
+    </div></div>
   </main>
   <dialog id="editor" aria-labelledby="editor-title"><form id="booking-form">
     <div class="dialog-head"><h2 id="editor-title" tabindex="-1" autofocus>Nueva reserva</h2><button class="close" type="button" data-close aria-label="Cerrar">×</button></div>
