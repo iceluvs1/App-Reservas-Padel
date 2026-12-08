@@ -74,8 +74,7 @@ service cloud.firestore {
 
     function importChange(event, before, after) {
       let diff = after.diff(before);
-      return admin()
-        && event.keys().hasOnly(['fecha', 'correo', 'instante', 'accion', 'cantidad'])
+      return event.keys().hasOnly(['fecha', 'correo', 'instante', 'accion', 'cantidad'])
         && event.cantidad is int && event.cantidad > 0
         && diff.addedKeys().size() == event.cantidad
         && diff.changedKeys().size() == 0 && diff.removedKeys().size() == 0;
@@ -99,8 +98,7 @@ service cloud.firestore {
     }
 
     match /dias/{date} {
-      allow get: if operator();
-      allow list: if admin();
+      allow read: if operator();
       allow create: if operator() && validDay(date, {});
       allow update: if operator() && validDay(date, resource.data.reservas);
     }

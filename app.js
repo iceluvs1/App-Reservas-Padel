@@ -153,10 +153,11 @@ document.querySelectorAll('[data-close]').forEach(btn=>btn.onclick=()=>btn.close
 el('editor').onclose=()=>{edit=null;};
 async function prepareExport() {
   backupFile=null; el('export').disabled=true;
+  if (!session?.role) return;
   const uid=session?.user.uid;
   try {
     const rows=await cloud.bookings();
-    if (session?.user.uid!==uid || session.role!=='admin') return;
+    if (session?.user.uid!==uid || !session.role) return;
     const reservas=rows.map(({date,hour,court,name,note,duration=60,payment=defaultPayment})=>({date,hour,court,name,note,duration,payment}));
     const json=JSON.stringify({app:'agenda-padel',version:3,exportado:new Date().toISOString(),reservas},null,2);
     backupFile=new File([json],'reservas-padel-'+dateKey(new Date())+'.json',{type:'application/json'});
@@ -164,11 +165,12 @@ async function prepareExport() {
   } catch { el('backup-status').textContent='No se pudo preparar el respaldo.'; }
 }
 el('backups').onclick=()=>{
+  if (!session?.role) return;
   el('backup-status').textContent=''; el('import-preview').hidden=true; pending=null;
   el('copies').showModal(); prepareExport();
 };
 el('export').onclick=async()=>{
-  if(!backupFile)return;
+  if(!backupFile || !session?.role)return;
   try{
     if(navigator.canShare?.({files:[backupFile]})) {
       await navigator.share({files:[backupFile],title:'Respaldo de reservas de pádel'});
@@ -182,22 +184,26 @@ el('export').onclick=async()=>{
 el('import').onclick=()=>{el('file').value='';el('file').click();};
 el('file').onchange=async e=>{
   pending=null;el('import-preview').hidden=true;el('backup-status').textContent='';
-  const file=e.target.files[0];if(!file)return;
+  const file=e.target.files[0];if(!file || !session?.role)return;
+  const uid=session.user.uid;
   try {
     const rows=backupRows(await file.text());
     const added=availableImports(rows,await cloud.bookings()).length;
-    if (session?.role!=='admin') return;
+    if (session?.user.uid!==uid || !session.role) return;
     el('import-summary').textContent='Turnos que se añadirán: '+added+'. Turnos ya ocupados: '+(rows.length-added)+'.';
     pending=rows;el('confirm-import').disabled=!added;el('import-preview').hidden=false;
   } catch(err){el('backup-status').textContent=err.message;}
 };
 el('confirm-import').onclick=async()=>{
-  if(!pending || session?.role!=='admin')return;
+  if(!pending || !session?.role)return;
+  const uid=session.user.uid;
   el('confirm-import').disabled=true;
   try {
-    const n=await cloud.restore(pending);pending=null;el('import-preview').hidden=true;
+    const n=await cloud.restore(pending);
+    if (session?.user.uid!==uid || !session.role) return;
+    pending=null;el('import-preview').hidden=true;
     el('backup-status').textContent='Reservas añadidas: '+n+'.';
-    if (session?.role==='admin') await prepareExport();
+    await prepareExport();
   } catch(e){el('backup-status').textContent=cloudMessage(e);el('confirm-import').disabled=false;}
 };
 
@@ -232,19 +238,23 @@ el('history').onclick=async()=>{
 
 function setAccess(next) {
   if (session && next?.user.uid===session.user.uid && (next.role===undefined || next.role===session.role)) return;
+  const changedUser=session?.user.uid!==next?.user.uid;
   session=next;
   const allowed=Boolean(session?.role);
   el('agenda').hidden=!allowed;
   el('sign-in').hidden=allowed;
   el('google').hidden=Boolean(session);
   el('switch-account').hidden=!session;
-  el('backups').hidden=session?.role!=='admin';
-  el('history').hidden=el('backups').hidden;
+  el('backups').hidden=!allowed;
+  el('history').hidden=session?.role!=='admin';
   el('access-status').textContent=!session ? 'Usa la cuenta de Google que tiene acceso a XTREME PÁDEL.' :
     session.role===undefined ? 'Comprobando el acceso a la agenda…' : 'Esta cuenta no tiene acceso a la agenda.';
-  if (session?.role!=='admin') {
-    for (const name of ['copies','history-dialog']) if(el(name).open) el(name).close();
+  if (session?.role!=='admin' || changedUser) {
+    if (el('history-dialog').open) el('history-dialog').close();
     el('history-list').replaceChildren();
+  }
+  if (!allowed || changedUser) {
+    if (el('copies').open) el('copies').close();
     pending=null;
     backupFile=null;
   }
