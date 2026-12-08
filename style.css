@@ -56,6 +56,20 @@ main.wrap { padding-bottom: max(48px, env(safe-area-inset-bottom)); }
   font-size: 14px;
   font-weight: 600;
 }
+.access {
+  margin: 24px auto;
+  max-width: 430px;
+  border: 1px solid var(--edge);
+  border-radius: 15px;
+  padding: clamp(18px, 5vw, 30px);
+  background: var(--panel);
+}
+.access h2 { margin: 0; }
+.access p { color: var(--muted); line-height: 1.5; }
+.account-tools { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+#history-list { list-style: none; padding: 0; }
+#history-list li { padding: 12px 0; border-bottom: 1px solid var(--edge); }
+#history-list small { display: block; margin-top: 4px; color: var(--muted); overflow-wrap: anywhere; }
 
 .calendar, .schedule { background: var(--panel); border: 1px solid var(--edge); border-radius: 15px; }
 .calendar { margin: 20px 0 16px; padding: 12px 16px 14px; }

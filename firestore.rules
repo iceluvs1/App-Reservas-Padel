@@ -1,0 +1,118 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function googleAccount() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+
+    function email() {
+      return request.auth.token.email.lower();
+    }
+
+    function account() {
+      return /databases/$(database)/documents/accesos/$(email());
+    }
+
+    function hasRole(roles) {
+      return googleAccount() && exists(account()) && get(account()).data.rol in roles;
+    }
+
+    function admin() {
+      return hasRole(['admin']);
+    }
+
+    function operator() {
+      return hasRole(['admin', 'usuario']);
+    }
+
+    function dayPath(date) {
+      return /databases/$(database)/documents/dias/$(date);
+    }
+
+    function activityPath(id) {
+      return /databases/$(database)/documents/actividad/$(id);
+    }
+
+    function validDate(date) {
+      return date is string && date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}');
+    }
+
+    function validBooking(row, date, key) {
+      return row is map
+        && row.keys().hasOnly(['id', 'date', 'hour', 'court', 'duration', 'payment', 'name', 'note', 'revision'])
+        && row.date == date
+        && row.court in [1, 2, 3]
+        && ((row.duration == 90 && row.hour in [8, 9.5, 11, 12.5, 15, 16.5, 18, 19.5, 21, 22.5])
+          || (row.duration == 60 && row.hour is int && row.hour >= 8 && row.hour <= 22))
+        && key == string(row.hour) + '-' + string(row.court)
+        && row.id == date + '/' + string(row.hour) + '/' + string(row.court)
+        && row.payment in ['Pendiente', 'Abonada', 'Pagada']
+        && row.name is string && row.name.size() > 0 && row.name.size() <= 80
+        && row.note is string && row.note.size() <= 500
+        && row.revision is string && row.revision.size() == 36;
+    }
+
+    function validEvent(event, date) {
+      return event.fecha == date && event.correo == email() && event.instante == request.time;
+    }
+
+    function slotChange(event, date, before, after) {
+      let key = event.turno;
+      let oldRow = before.get(key, null);
+      let newRow = after.get(key, null);
+      let action = oldRow == null ? 'reserva' : (newRow == null ? 'cancelacion' : 'edicion');
+      return event.keys().hasOnly(['fecha', 'correo', 'instante', 'accion', 'turno'])
+        && key is string
+        && after.diff(before).affectedKeys() == [key].toSet()
+        && event.accion == action
+        && (newRow == null || (validBooking(newRow, date, key)
+          && (oldRow == null || newRow.revision != oldRow.revision)));
+    }
+
+    function importChange(event, before, after) {
+      let diff = after.diff(before);
+      return admin()
+        && event.keys().hasOnly(['fecha', 'correo', 'instante', 'accion', 'cantidad'])
+        && event.cantidad is int && event.cantidad > 0
+        && diff.addedKeys().size() == event.cantidad
+        && diff.changedKeys().size() == 0 && diff.removedKeys().size() == 0;
+    }
+
+    function validDay(date, before) {
+      let data = request.resource.data;
+      let eventPath = activityPath(data.ultimoCambio);
+      let event = getAfter(eventPath).data;
+      return validDate(date)
+        && data.keys().hasOnly(['reservas', 'ultimoCambio'])
+        && data.reservas is map && data.reservas.size() <= 45
+        && !exists(eventPath) && validEvent(event, date)
+        && (event.accion == 'importacion'
+          ? importChange(event, before, data.reservas)
+          : slotChange(event, date, before, data.reservas));
+    }
+
+    match /accesos/{address} {
+      allow get: if googleAccount() && email() == address;
+    }
+
+    match /dias/{date} {
+      allow get: if operator();
+      allow list: if admin();
+      allow create: if operator() && validDay(date, {});
+      allow update: if operator() && validDay(date, resource.data.reservas);
+    }
+
+    match /actividad/{id} {
+      allow read: if admin();
+      allow create: if operator()
+        && validDate(request.resource.data.fecha)
+        && validEvent(request.resource.data, request.resource.data.fecha)
+        && getAfter(dayPath(request.resource.data.fecha)).data.ultimoCambio == id
+        && (!exists(dayPath(request.resource.data.fecha))
+          || get(dayPath(request.resource.data.fecha)).data.ultimoCambio != id);
+    }
+  }
+}

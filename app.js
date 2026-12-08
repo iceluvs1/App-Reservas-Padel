@@ -1,4 +1,4 @@
-import {bookings,change,clean,dateKey,parseDate,validDate,slotId,backupRows,restore,availableImports,starts,turnMinutes,durationOf,overlaps,defaultPayment} from './store.js';
+import {clean,dateKey,parseDate,validDate,slotId,backupRows,availableImports,starts,turnMinutes,durationOf,overlaps,defaultPayment} from './store.js';
 
 const el = id => document.getElementById(id);
 const paymentOptions = el('booking-form').elements.namedItem('payment');
@@ -17,9 +17,9 @@ function time(hour) {
 }
 const addDays = (d,n) => { const copy = new Date(d); copy.setDate(copy.getDate()+n); return copy; };
 const make = (tag,txt) => { const node=document.createElement(tag); node.textContent=txt; return node; };
-const receipts = 'BroadcastChannel' in window ? new BroadcastChannel('padel:'+new URL('./',location.href).pathname) : null;
 let selected = dateKey(new Date()), current = new Map(), edit, pending, backupFile;
 let generation = 0, toastTimer;
+let cloud, session, stopDay;
 const currentDate = () => parseDate(selected);
 function toast(text) {
   clearTimeout(toastTimer); el('toast').textContent=text; el('toast').hidden=false;
@@ -94,18 +94,21 @@ function drawGrid() {
   el('grid').replaceChildren(...rows);
   el('count').textContent=current.size+(current.size===1?' reserva':' reservas')+' · '+free+(free===1?' turno libre':' turnos libres');
 }
-async function render() {
+function render() {
+  stopDay?.();
+  if (!session?.role) return;
   const turn=++generation, key=selected;
   showCalendar(); el('grid').replaceChildren(); el('legacy').hidden=true; el('count').textContent='Cargando turnos…';
-  try {
-    const rows=await bookings(key);
+  stopDay = cloud.observe(key, rows => {
     if(turn!==generation)return;
     current=new Map(rows.map(r=>[r.id,r])); drawGrid(); notice('');
-  } catch {
+  }, () => {
     if(turn!==generation)return;
     el('count').textContent='Agenda no disponible';
-    notice('No se pudo leer la agenda en este dispositivo. Vuelve a abrirla en modo normal y comprueba el espacio disponible.');
-  }
+    el('grid').replaceChildren();
+    el('legacy').hidden=true;
+    notice('No se pudo cargar la agenda compartida. Revisa tu conexión y vuelve a abrir la app.');
+  });
 }
 function openBooking(hour,court,row) {
   const duration=row ? durationOf(row) : turnMinutes;
@@ -119,8 +122,9 @@ function openBooking(hour,court,row) {
   if (!row) el('client').focus();
 }
 async function commit(remove=false) {
-  if (!edit || el('save').disabled) return;
+  if (!edit || !session?.role || el('save').disabled) return;
   const op={...edit};
+  const uid=session.user.uid;
   if (remove && !window.confirm('¿Cancelar esta reserva y dejar libre el turno?')) return;
   try {
     let row=null;
@@ -129,10 +133,14 @@ async function commit(remove=false) {
       row=clean({...op,name:el('client').value,payment:paymentOptions.value});
     }
     el('save').disabled=true; el('remove').disabled=true;
-    await change(op.id,op.revision,row);
+    await cloud.change(op.id,op.revision,row);
+    if(session?.user.uid!==uid)return;
     if(el('editor').open)el('editor').close();
-    receipts?.postMessage('cambio'); await render(); toast(remove?'Turno liberado':'Reserva guardada');
-  } catch(e) {el('editor-error').textContent=e.message;el('editor-error').hidden=false;}
+    toast(remove?'Turno liberado':'Reserva guardada');
+  } catch(e) {
+    el('editor-error').textContent=cloudMessage(e);
+    el('editor-error').hidden=false;
+  }
   finally {el('save').disabled=false;el('remove').disabled=false;}
 }
 el('previous').onclick=()=>pick(dateKey(addDays(currentDate(),-7)));
@@ -145,8 +153,10 @@ document.querySelectorAll('[data-close]').forEach(btn=>btn.onclick=()=>btn.close
 el('editor').onclose=()=>{edit=null;};
 async function prepareExport() {
   backupFile=null; el('export').disabled=true;
+  const uid=session?.user.uid;
   try {
-    const rows=await bookings();
+    const rows=await cloud.bookings();
+    if (session?.user.uid!==uid || session.role!=='admin') return;
     const reservas=rows.map(({date,hour,court,name,note,duration=60,payment=defaultPayment})=>({date,hour,court,name,note,duration,payment}));
     const json=JSON.stringify({app:'agenda-padel',version:3,exportado:new Date().toISOString(),reservas},null,2);
     backupFile=new File([json],'reservas-padel-'+dateKey(new Date())+'.json',{type:'application/json'});
@@ -175,28 +185,109 @@ el('file').onchange=async e=>{
   const file=e.target.files[0];if(!file)return;
   try {
     const rows=backupRows(await file.text());
-    const added=availableImports(rows,await bookings()).length;
+    const added=availableImports(rows,await cloud.bookings()).length;
+    if (session?.role!=='admin') return;
     el('import-summary').textContent='Turnos que se añadirán: '+added+'. Turnos ya ocupados: '+(rows.length-added)+'.';
     pending=rows;el('confirm-import').disabled=!added;el('import-preview').hidden=false;
   } catch(err){el('backup-status').textContent=err.message;}
 };
 el('confirm-import').onclick=async()=>{
-  if(!pending)return;
+  if(!pending || session?.role!=='admin')return;
   el('confirm-import').disabled=true;
   try {
-    const n=await restore(pending);pending=null;el('import-preview').hidden=true;
+    const n=await cloud.restore(pending);pending=null;el('import-preview').hidden=true;
     el('backup-status').textContent='Reservas añadidas: '+n+'.';
-    receipts?.postMessage('cambio');await render();await prepareExport();
-  } catch(e){el('backup-status').textContent=e.message;el('confirm-import').disabled=false;}
+    if (session?.role==='admin') await prepareExport();
+  } catch(e){el('backup-status').textContent=cloudMessage(e);el('confirm-import').disabled=false;}
 };
-function refresh() {
-  render();
-  if(el('copies').open) prepareExport();
+
+function cloudMessage(error) {
+  if (!navigator.onLine || error.code==='unavailable') return 'La agenda compartida necesita conexión. Vuelve a intentarlo al conectarte.';
+  if (error.code==='permission-denied') return 'Tu cuenta no tiene permiso para hacer este cambio.';
+  if (error.code) return 'No se pudo completar el cambio. Vuelve a intentarlo.';
+  return error.message;
 }
-if(receipts) receipts.onmessage=refresh;
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
-window.addEventListener('pageshow',refresh);
-render();
+
+const actions = {reserva:'Creó una reserva', edicion:'Editó una reserva', cancelacion:'Canceló una reserva', importacion:'Importó reservas'};
+el('history').onclick=async()=>{
+  const uid=session?.user.uid;
+  el('history-list').replaceChildren();
+  el('history-status').textContent='Cargando actividad…';
+  el('history-dialog').showModal();
+  try {
+    const events=await cloud.activity();
+    if (session?.user.uid!==uid || session.role!=='admin') return;
+    const items=events.map(({fecha,accion,correo,instante,turno,cantidad})=>{
+      const [hour,court]=turno?.split('-') ?? [];
+      const detail=turno ? time(Number(hour))+' · Cancha '+court : cantidad+' reservas';
+      const description=fmt(parseDate(fecha),{dateStyle:'short'})+' · '+detail;
+      const item=make('li', actions[accion]+' · '+description);
+      item.append(make('small',correo+' · '+instante.toDate().toLocaleString('es-CL',{dateStyle:'short',timeStyle:'short'})));
+      return item;
+    });
+    el('history-list').replaceChildren(...items);
+    el('history-status').textContent=items.length ? '' : 'Todavía no hay cambios registrados.';
+  } catch(error) { el('history-status').textContent=cloudMessage(error); }
+};
+
+function setAccess(next) {
+  if (session && next?.user.uid===session.user.uid && (next.role===undefined || next.role===session.role)) return;
+  session=next;
+  const allowed=Boolean(session?.role);
+  el('agenda').hidden=!allowed;
+  el('sign-in').hidden=allowed;
+  el('google').hidden=Boolean(session);
+  el('switch-account').hidden=!session;
+  el('backups').hidden=session?.role!=='admin';
+  el('history').hidden=el('backups').hidden;
+  el('access-status').textContent=!session ? 'Usa la cuenta de Google que tiene acceso a XTREME PÁDEL.' :
+    session.role===undefined ? 'Comprobando el acceso a la agenda…' : 'Esta cuenta no tiene acceso a la agenda.';
+  if (session?.role!=='admin') {
+    for (const name of ['copies','history-dialog']) if(el(name).open) el(name).close();
+    el('history-list').replaceChildren();
+    pending=null;
+    backupFile=null;
+  }
+  if (allowed) {
+    render();
+  } else {
+    generation++;
+    stopDay?.();
+    current.clear();
+    for (const name of ['grid','legacy-list']) el(name).replaceChildren();
+    if(el('editor').open)el('editor').close();
+  }
+}
+
+async function start() {
+  try {
+    cloud=await import('./cloud.js');
+    el('google').onclick=async()=>{
+      el('google').disabled=true;
+      try { await cloud.login(); }
+      catch(error) {
+        const messages={
+          'auth/popup-closed-by-user':'Se cerró la ventana de Google. Toca el botón para volver a abrirla.',
+          'auth/popup-blocked':'El navegador bloqueó la ventana de Google. Permite las ventanas emergentes y vuelve a intentarlo.',
+          'auth/unauthorized-domain':'Falta autorizar el dominio de la app en Firebase.',
+          'auth/operation-not-allowed':'El acceso con Google todavía no está habilitado en Firebase.'
+        };
+        el('access-status').textContent=messages[error.code] ?? 'No se pudo iniciar sesión con Google. Revisa tu conexión e inténtalo de nuevo.';
+      } finally { el('google').disabled=false; }
+    };
+    const logout=()=>cloud.logout().catch(()=>toast('No se pudo cerrar la sesión. Inténtalo de nuevo.'));
+    el('sign-out').onclick=logout;
+    el('switch-account').onclick=logout;
+    await cloud.connect(setAccess, ()=>{
+      el('access-status').textContent='No se pudo comprobar el acceso. Revisa tu conexión y vuelve a abrir la app.';
+    });
+  } catch {
+    el('access-status').textContent='No se pudo preparar el acceso con Google. Revisa tu conexión y vuelve a abrir la app.';
+  }
+}
+window.addEventListener('offline',()=>notice('Sin conexión. Los cambios requieren conexión a internet.'));
+window.addEventListener('online',()=>{ if(session?.role)render(); });
+start();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{
-  toast('No se pudo preparar el uso sin conexión.');
+  toast('No se pudo preparar la instalación de la app.');
 });
